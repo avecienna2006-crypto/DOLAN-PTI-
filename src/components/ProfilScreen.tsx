@@ -1,8 +1,6 @@
 import { ChangeEvent, FormEvent, useRef, useState } from 'react';
-import { MascotFrog } from './MascotFrog';
-import { playClickSound } from '../utils/sound';
 
-interface ProfilScreenProps {
+export interface ProfilScreenProps {
   studentName: string;
   classLabel: string;
   avatarUrl: string | null;
@@ -10,10 +8,39 @@ interface ProfilScreenProps {
   accuracy: number;
   streakDays: number;
   rankPosition: number;
-  soundEnabled: boolean;
   onChangeName: (name: string) => void;
   onChangeAvatar: (avatarUrl: string | null) => void;
   onBack: () => void;
+}
+
+export function ProfileBadgeR({
+  label = 'R',
+  avatarUrl,
+  sizeClass = 'h-9 w-9 text-xs',
+}: {
+  label?: string;
+  avatarUrl?: string | null;
+  sizeClass?: string;
+}) {
+  const initial = (label?.trim()?.[0] || 'R').toUpperCase();
+
+  if (avatarUrl) {
+    return (
+      <img
+        src={avatarUrl}
+        alt={`Profil ${label}`}
+        className={`${sizeClass} rounded-full object-cover border-2 border-blue-200 shadow-sm shrink-0`}
+      />
+    );
+  }
+
+  return (
+    <span
+      className={`${sizeClass} inline-flex items-center justify-center rounded-full bg-blue-600 text-white font-extrabold shadow-sm select-none shrink-0`}
+    >
+      {initial}
+    </span>
+  );
 }
 
 export function ProfilScreen({
@@ -24,7 +51,6 @@ export function ProfilScreen({
   accuracy,
   streakDays,
   rankPosition,
-  soundEnabled,
   onChangeName,
   onChangeAvatar,
   onBack,
@@ -47,7 +73,6 @@ export function ProfilScreen({
       return;
     }
 
-    // Batasi ukuran file maksimal ~2 MB agar tetap ringan di memori browser
     if (file.size > 2 * 1024 * 1024) {
       showTempStatus('Ukuran foto maksimal 2 MB.');
       return;
@@ -56,47 +81,39 @@ export function ProfilScreen({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        playClickSound(soundEnabled);
         onChangeAvatar(reader.result);
         showTempStatus('Foto profil berhasil diperbarui.');
       }
     };
     reader.readAsDataURL(file);
-
-    // Reset input agar memilih file yang sama lagi tetap memicu onChange
     e.target.value = '';
   };
 
   const handleResetPhoto = () => {
-    playClickSound(soundEnabled);
     onChangeAvatar(null);
-    showTempStatus('Kembali ke avatar maskot.');
+    showTempStatus('Kembali ke badge huruf profil.');
   };
 
   const handleSaveName = (e: FormEvent) => {
     e.preventDefault();
-    playClickSound(soundEnabled);
     const trimmed = nameInput.trim();
     if (!trimmed) {
       showTempStatus('Nama tidak boleh kosong.');
       return;
     }
     onChangeName(trimmed);
+    setNameInput(trimmed);
     showTempStatus('Nama profil berhasil disimpan.');
   };
 
   return (
     <div className="min-h-full bg-gradient-to-b from-blue-600 via-blue-500 to-slate-50 flex flex-col">
-      {/* Header Biru DOLAN PTI */}
       <div className="px-5 pt-6 pb-8 text-white">
         <div className="flex items-center justify-between">
           <button
             type="button"
-            onClick={() => {
-              playClickSound(soundEnabled);
-              onBack();
-            }}
-            className="rounded-xl bg-white/15 hover:bg-white/25 px-3.5 py-2 text-xs font-extrabold backdrop-blur-xs transition"
+            onClick={onBack}
+            className="rounded-xl bg-white/15 hover:bg-white/25 px-3.5 py-2 text-xs font-extrabold transition"
           >
             ← Kembali
           </button>
@@ -114,7 +131,9 @@ export function ProfilScreen({
                 className="h-full w-full rounded-xl object-cover"
               />
             ) : (
-              <MascotFrog className="w-full h-full" />
+              <div className="h-full w-full rounded-xl bg-blue-600 text-white font-display text-2xl font-extrabold flex items-center justify-center">
+                {(studentName?.trim()?.[0] || 'R').toUpperCase()}
+              </div>
             )}
           </div>
           <div className="min-w-0">
@@ -129,21 +148,19 @@ export function ProfilScreen({
         </div>
       </div>
 
-      {/* Konten Utama */}
       <div className="flex-1 rounded-t-[28px] bg-slate-50 px-5 pt-6 pb-8 space-y-4">
-        {/* Statistik Belajar */}
         <div className="grid grid-cols-3 gap-2.5">
-          <div className="rounded-2xl bg-white p-3.5 border border-slate-200/80 shadow-xs text-center">
+          <div className="rounded-2xl bg-white p-3.5 border border-slate-200/80 text-center">
             <p className="text-[11px] font-bold text-slate-500">Poin</p>
             <p className="font-display text-lg font-extrabold text-blue-600 mt-0.5">{points}</p>
           </div>
-          <div className="rounded-2xl bg-white p-3.5 border border-slate-200/80 shadow-xs text-center">
+          <div className="rounded-2xl bg-white p-3.5 border border-slate-200/80 text-center">
             <p className="text-[11px] font-bold text-slate-500">Akurasi</p>
             <p className="font-display text-lg font-extrabold text-emerald-600 mt-0.5">
               {accuracy}%
             </p>
           </div>
-          <div className="rounded-2xl bg-white p-3.5 border border-slate-200/80 shadow-xs text-center">
+          <div className="rounded-2xl bg-white p-3.5 border border-slate-200/80 text-center">
             <p className="text-[11px] font-bold text-slate-500">Runtunan</p>
             <p className="font-display text-lg font-extrabold text-amber-500 mt-0.5">
               {streakDays} hr
@@ -151,8 +168,7 @@ export function ProfilScreen({
           </div>
         </div>
 
-        {/* Edit Foto Profil */}
-        <div className="rounded-2xl bg-white p-4 border border-slate-200/80 shadow-xs space-y-3">
+        <div className="rounded-2xl bg-white p-4 border border-slate-200/80 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-extrabold text-slate-800">Foto Profil</span>
             <span className="text-[11px] text-slate-400">JPG, PNG, WEBP (maks. 2 MB)</span>
@@ -169,10 +185,7 @@ export function ProfilScreen({
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => {
-                playClickSound(soundEnabled);
-                fileInputRef.current?.click();
-              }}
+              onClick={() => fileInputRef.current?.click()}
               className="flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-extrabold text-white transition"
             >
               Pilih Foto Baru
@@ -184,16 +197,15 @@ export function ProfilScreen({
                 onClick={handleResetPhoto}
                 className="rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-700 transition"
               >
-                Pakai Maskot
+                Pakai Inisial
               </button>
             )}
           </div>
         </div>
 
-        {/* Form Edit Nama */}
         <form
           onSubmit={handleSaveName}
-          className="rounded-2xl bg-white p-4 border border-slate-200/80 shadow-xs space-y-3"
+          className="rounded-2xl bg-white p-4 border border-slate-200/80 space-y-3"
         >
           <label htmlFor="profile-name-input" className="block text-xs font-extrabold text-slate-800">
             Nama Profil
@@ -222,8 +234,7 @@ export function ProfilScreen({
           </div>
         </form>
 
-        {/* Informasi Kelas & Aplikasi */}
-        <div className="rounded-2xl bg-white p-4 border border-slate-200/80 shadow-xs space-y-1">
+        <div className="rounded-2xl bg-white p-4 border border-slate-200/80 space-y-1">
           <h2 className="text-xs font-extrabold text-slate-800">Informasi Kelas</h2>
           <p className="text-xs text-slate-600">{classLabel}</p>
           <p className="text-[11px] text-slate-400">
