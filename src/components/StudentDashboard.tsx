@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   ArrowRight,
@@ -12,11 +12,15 @@ import {
   Volume2,
   VolumeX,
   Music,
+  Camera,
+  Trash2,
+  LogOut,
 } from 'lucide-react';
 import { LeaderboardEntry, PRACTICE_MODULES, PracticeModule } from '../data/questions';
 
 interface StudentDashboardProps {
   studentName: string;
+  avatarUrl: string | null;
   classLabel: string;
   points: number;
   accuracy: number;
@@ -29,6 +33,7 @@ interface StudentDashboardProps {
   onToggleSound: () => void;
   onToggleMusic: () => void;
   onChangeName: (newName: string) => void;
+  onChangeAvatar: (newAvatarUrl: string | null) => void;
   onStartLiveArena: (roomCode: string, nickname: string) => void;
   onStartModule: (mod: PracticeModule) => void;
   onBackToLanding: () => void;
@@ -38,6 +43,7 @@ interface StudentDashboardProps {
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   studentName,
+  avatarUrl,
   classLabel,
   points,
   accuracy,
@@ -50,6 +56,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   onToggleSound,
   onToggleMusic,
   onChangeName,
+  onChangeAvatar,
   onStartLiveArena,
   onStartModule,
   onBackToLanding,
@@ -60,7 +67,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [roomCodeInput, setRoomCodeInput] = useState('');
   const [nicknameInput, setNicknameInput] = useState(studentName);
   const [nameDraft, setNameDraft] = useState(studentName);
-  const [savedToast, setSavedToast] = useState(false);
+  const [savedToast, setSavedToast] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setNameDraft(studentName);
@@ -73,14 +81,43 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       .filter(Boolean)
       .slice(0, 2)
       .map((p) => p[0]?.toUpperCase())
-      .join('') || 'RS';
+      .join('') || 'R';
+
+  const triggerToast = (msg: string) => {
+    setSavedToast(msg);
+    setTimeout(() => setSavedToast(null), 2200);
+  };
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      triggerToast('Pilih file gambar (JPG, PNG, WEBP).');
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      triggerToast('Ukuran foto maksimal 2 MB.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onChangeAvatar(reader.result);
+        triggerToast('Foto profil berhasil diperbarui!');
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     if (!nameDraft.trim()) return;
     onChangeName(nameDraft.trim());
-    setSavedToast(true);
-    setTimeout(() => setSavedToast(false), 2000);
+    triggerToast('Profil berhasil diperbarui!');
   };
 
   const pointsProgressWidth = points === 0 ? '0%' : `${Math.min(100, Math.round((points / 1200) * 100))}%`;
@@ -89,16 +126,25 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
   return (
     <div className="flex flex-col min-h-[760px] bg-slate-50 text-slate-900">
-      {/* Top Header: XI DKV · SMK Nurul Huda & Hai, RASA */}
+      {/* Top Header: Klik badge/foto profil selalu masuk ke menu Profil */}
       <header className="flex items-center justify-between px-4 pt-4 pb-3 bg-white border-b border-slate-100">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={onBackToLanding}
-            className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 font-extrabold text-sm flex items-center justify-center border border-emerald-200"
-            title="Kembali ke Halaman Awal"
+            onClick={() => onTabChange('profil')}
+            className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 font-extrabold text-sm flex items-center justify-center border border-emerald-200 overflow-hidden hover:ring-2 hover:ring-emerald-300 transition"
+            title="Buka Menu Profil"
+            aria-label="Buka Menu Profil"
           >
-            {initials}
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt={`Foto ${studentName}`}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              initials
+            )}
           </button>
           <div>
             <p className="text-[11px] font-semibold text-slate-400 leading-tight">{classLabel}</p>
@@ -399,11 +445,64 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           <div className="space-y-3">
             <form
               onSubmit={handleSaveProfile}
-              className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3"
+              className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3.5"
             >
               <div className="flex items-center gap-2 text-slate-900 font-extrabold text-sm">
                 <Sparkles className="w-4 h-4 text-blue-600" />
                 <span>Profil Siswa · SMK Nurul Huda</span>
+              </div>
+
+              {/* Foto Profil & Upload */}
+              <div className="flex items-center gap-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 p-3">
+                <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 font-extrabold text-xl flex items-center justify-center border-2 border-emerald-200 overflow-hidden shrink-0">
+                  {avatarUrl ? (
+                    <img
+                      src={avatarUrl}
+                      alt={`Foto ${studentName}`}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    initials
+                  )}
+                </div>
+
+                <div className="space-y-1.5 min-w-0 flex-1">
+                  <p className="text-xs font-extrabold text-slate-800">Foto Profil</p>
+                  <p className="text-[11px] text-slate-500">JPG, PNG, WEBP (maks. 2 MB)</p>
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoUpload}
+                    className="hidden"
+                  />
+
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-extrabold px-3 py-1.5 transition"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      Ganti Foto
+                    </button>
+
+                    {avatarUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onChangeAvatar(null);
+                          triggerToast('Foto profil dikembalikan ke inisial.');
+                        }}
+                        className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-bold px-2.5 py-1.5 transition"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
 
               <div>
@@ -414,6 +513,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   type="text"
                   value={nameDraft}
                   onChange={(e) => setNameDraft(e.target.value)}
+                  maxLength={30}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold focus:outline-none focus:border-blue-500"
                 />
               </div>
@@ -460,15 +560,26 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
               {savedToast && (
                 <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 pt-1">
-                  <CheckCircle2 className="w-4 h-4" /> Profil berhasil diperbarui!
+                  <CheckCircle2 className="w-4 h-4" /> {savedToast}
                 </div>
               )}
             </form>
 
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 text-xs text-slate-500 space-y-1">
-              <p className="font-extrabold text-slate-800">DOLAN PTI — Edukasi Interaktif</p>
-              <p>SMK Nurul Huda · Kelas XI DKV</p>
-              <p>Dikembangkan oleh Pendidikan Teknologi Informasi · Universitas Nurul Huda</p>
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 text-xs text-slate-500 space-y-2">
+              <div className="space-y-1">
+                <p className="font-extrabold text-slate-800">DOLAN PTI — Edukasi Interaktif</p>
+                <p>SMK Nurul Huda · Kelas XI DKV</p>
+                <p>Dikembangkan oleh Pendidikan Teknologi Informasi · Universitas Nurul Huda</p>
+              </div>
+
+              <button
+                type="button"
+                onClick={onBackToLanding}
+                className="w-full mt-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs py-2 transition"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Kembali ke Halaman Awal
+              </button>
             </div>
           </div>
         )}
