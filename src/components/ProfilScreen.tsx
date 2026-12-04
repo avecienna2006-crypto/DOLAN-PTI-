@@ -1,4 +1,6 @@
-import { ChangeEvent, FormEvent, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
+import { MascotFrog } from './MascotFrog';
+import { playClickSound } from '../utils/sound';
 
 export interface ProfilScreenProps {
   studentName: string;
@@ -8,6 +10,7 @@ export interface ProfilScreenProps {
   accuracy: number;
   streakDays: number;
   rankPosition: number;
+  soundEnabled?: boolean;
   onChangeName: (name: string) => void;
   onChangeAvatar: (avatarUrl: string | null) => void;
   onBack: () => void;
@@ -28,7 +31,7 @@ export function ProfileBadgeR({
     return (
       <img
         src={avatarUrl}
-        alt={`Profil ${label}`}
+        alt={`Foto profil ${label}`}
         className={`${sizeClass} rounded-full object-cover border-2 border-blue-200 shadow-sm shrink-0`}
       />
     );
@@ -51,6 +54,7 @@ export function ProfilScreen({
   accuracy,
   streakDays,
   rankPosition,
+  soundEnabled = true,
   onChangeName,
   onChangeAvatar,
   onBack,
@@ -58,6 +62,10 @@ export function ProfilScreen({
   const [nameInput, setNameInput] = useState(studentName);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setNameInput(studentName);
+  }, [studentName]);
 
   const showTempStatus = (msg: string) => {
     setStatusMessage(msg);
@@ -90,12 +98,14 @@ export function ProfilScreen({
   };
 
   const handleResetPhoto = () => {
+    playClickSound(soundEnabled);
     onChangeAvatar(null);
-    showTempStatus('Kembali ke badge huruf profil.');
+    showTempStatus('Kembali ke avatar maskot.');
   };
 
   const handleSaveName = (e: FormEvent) => {
     e.preventDefault();
+    playClickSound(soundEnabled);
     const trimmed = nameInput.trim();
     if (!trimmed) {
       showTempStatus('Nama tidak boleh kosong.');
@@ -112,7 +122,10 @@ export function ProfilScreen({
         <div className="flex items-center justify-between">
           <button
             type="button"
-            onClick={onBack}
+            onClick={() => {
+              playClickSound(soundEnabled);
+              onBack();
+            }}
             className="rounded-xl bg-white/15 hover:bg-white/25 px-3.5 py-2 text-xs font-extrabold transition"
           >
             ← Kembali
@@ -131,9 +144,7 @@ export function ProfilScreen({
                 className="h-full w-full rounded-xl object-cover"
               />
             ) : (
-              <div className="h-full w-full rounded-xl bg-blue-600 text-white font-display text-2xl font-extrabold flex items-center justify-center">
-                {(studentName?.trim()?.[0] || 'R').toUpperCase()}
-              </div>
+              <MascotFrog className="w-full h-full" />
             )}
           </div>
           <div className="min-w-0">
@@ -185,7 +196,10 @@ export function ProfilScreen({
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => {
+                playClickSound(soundEnabled);
+                fileInputRef.current?.click();
+              }}
               className="flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-extrabold text-white transition"
             >
               Pilih Foto Baru
@@ -197,7 +211,7 @@ export function ProfilScreen({
                 onClick={handleResetPhoto}
                 className="rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-700 transition"
               >
-                Pakai Inisial
+                Pakai Maskot
               </button>
             )}
           </div>
@@ -235,7 +249,7 @@ export function ProfilScreen({
         </form>
 
         <div className="rounded-2xl bg-white p-4 border border-slate-200/80 space-y-1">
-          <h2 className="text-xs font-extrabold text-slate-800">Informasi Kelas</h2>
+          <h2 className="text-xs font-extrabold text-slate-800">Informasi Kelas &amp; Aplikasi</h2>
           <p className="text-xs text-slate-600">{classLabel}</p>
           <p className="text-[11px] text-slate-400">
             DOLAN PTI · Pendidikan Teknologi Informasi · Universitas Nurul Huda
