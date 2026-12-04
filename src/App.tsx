@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { LandingScreen } from './components/LandingScreen';
 import { StudentDashboard } from './components/StudentDashboard';
 import { ArenaQuizScreen } from './components/ArenaQuizScreen';
+import { ProfilScreen } from './components/ProfilScreen';
 import {
   INITIAL_LEADERBOARD,
   LeaderboardEntry,
@@ -10,12 +11,13 @@ import {
 } from './data/questions';
 import { playClickSound, startBgm, stopBgm } from './utils/sound';
 
-type ScreenMode = 'landing' | 'dashboard' | 'arena';
+type ScreenMode = 'landing' | 'dashboard' | 'arena' | 'profile';
 
 export function App() {
   const [screen, setScreen] = useState<ScreenMode>('landing');
   const [activeTab, setActiveTab] = useState<'beranda' | 'latihan' | 'peringkat' | 'profil'>('beranda');
   const [studentName, setStudentName] = useState('RASA');
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [classLabel] = useState('XI DKV · SMK Nurul Huda');
   const [points, setPoints] = useState(0);
   const [accuracy, setAccuracy] = useState(0);
@@ -169,7 +171,32 @@ export function App() {
             activeTab={activeTab}
             onTabChange={(tab) => {
               playClickSound(soundEnabled);
-              setActiveTab(tab);
+              if (tab === 'profil') {
+                setActiveTab('profil');
+                setScreen('profile');
+              } else {
+                setActiveTab(tab);
+              }
+            }}
+          />
+        )}
+
+        {screen === 'profile' && (
+          <ProfilScreen
+            studentName={studentName}
+            classLabel={classLabel}
+            avatarUrl={avatarUrl}
+            points={points}
+            accuracy={accuracy}
+            streakDays={streakDays}
+            rankPosition={rankPosition}
+            soundEnabled={soundEnabled}
+            onChangeName={setStudentName}
+            onChangeAvatar={setAvatarUrl}
+            onBack={() => {
+              playClickSound(soundEnabled);
+              setActiveTab('beranda');
+              setScreen('dashboard');
             }}
           />
         )}
