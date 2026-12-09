@@ -1,702 +1,785 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ArrowLeft,
-  CheckCircle2,
-  Lightbulb,
-  Sparkles,
-  Trophy,
-  X,
-  XCircle,
-} from 'lucide-react';
-import {
-  CognitiveLevel,
-  PRACTICE_MODULES,
-  PracticeModule,
-  QuizQuestion,
-} from '../data/questions';
-import { playClickSound, playCorrectSound, playWrongSound } from '../utils/sound';
+import React, { useState } from 'react';
+import { Home, List, Trophy, User } from 'lucide-react';
 
-type ConfidenceLevel = 'ragu' | 'cukup' | 'yakin';
+export type NavTab = 'beranda' | 'latihan' | 'peringkat' | 'profil';
 
-interface AnswerRecord {
-  questionId: string;
-  selectedIndex: number;
-  isCorrect: boolean;
-  confidence: ConfidenceLevel | null;
+export interface PracticeFlowScreenProps {
+  initialTab?: NavTab;
+  onNavigateTab?: (tab: NavTab) => void;
 }
 
-interface PracticeFlowScreenProps {
-  studentName: string;
-  initialModule?: PracticeModule | null;
-  moduleProgress: Record<string, number>;
-  bestScores: Record<string, number>;
-  soundEnabled: boolean;
-  onSaveProgress: (
-    moduleId: string,
-    answeredCount: number,
-    correctCount: number,
-    earnedPoints: number,
-    scorePercent: number
-  ) => void;
-  onGoToLeaderboard: () => void;
-  onExitToDashboard: () => void;
+interface LeaderboardEntry {
+  rank: number;
+  initials: string;
+  name: string;
+  points: number;
+  trendType: 'up' | 'down' | 'flat';
+  trendValue?: number;
+  isCurrentUser?: boolean;
+  avatarBg: string;
+  avatarBorder?: boolean;
 }
 
-const FILTER_SUBJECTS = ['Semua', 'Matematika', 'Desain Grafis', 'Informatika', 'Biologi', 'Sejarah'] as const;
+const SISWA_MINGGU_INI: LeaderboardEntry[] = [
+  {
+    rank: 2,
+    initials: 'RA',
+    name: 'Rara (kamu)',
+    points: 940,
+    trendType: 'flat',
+    isCurrentUser: true,
+    avatarBg: 'bg-[#25C2A0] text-white',
+    avatarBorder: true,
+  },
+  {
+    rank: 1,
+    initials: 'DS',
+    name: 'Dimas',
+    points: 1020,
+    trendType: 'flat',
+    avatarBg: 'bg-[#F5B06C] text-[#1E293B]',
+  },
+  {
+    rank: 3,
+    initials: 'SP',
+    name: 'Salsabila',
+    points: 910,
+    trendType: 'flat',
+    avatarBg: 'bg-[#A5B4FC] text-[#1E293B]',
+  },
+  {
+    rank: 4,
+    initials: 'FR',
+    name: 'Fajar Ramadhan',
+    points: 880,
+    trendType: 'up',
+    trendValue: 2,
+    avatarBg: 'bg-[#EEF2F6] text-[#64748B]',
+  },
+  {
+    rank: 5,
+    initials: 'NK',
+    name: 'Nadia Kusuma',
+    points: 860,
+    trendType: 'down',
+    trendValue: 1,
+    avatarBg: 'bg-[#EEF2F6] text-[#64748B]',
+  },
+  {
+    rank: 6,
+    initials: 'BP',
+    name: 'Bagas Pratama',
+    points: 820,
+    trendType: 'up',
+    trendValue: 1,
+    avatarBg: 'bg-[#EEF2F6] text-[#64748B]',
+  },
+  {
+    rank: 7,
+    initials: 'IP',
+    name: 'Intan Permata',
+    points: 790,
+    trendType: 'flat',
+    avatarBg: 'bg-[#EEF2F6] text-[#64748B]',
+  },
+];
+
+const SISWA_BULAN_INI: LeaderboardEntry[] = [
+  {
+    rank: 2,
+    initials: 'RA',
+    name: 'Rara (kamu)',
+    points: 3420,
+    trendType: 'flat',
+    isCurrentUser: true,
+    avatarBg: 'bg-[#25C2A0] text-white',
+    avatarBorder: true,
+  },
+  {
+    rank: 1,
+    initials: 'DS',
+    name: 'Dimas',
+    points: 3650,
+    trendType: 'flat',
+    avatarBg: 'bg-[#F5B06C] text-[#1E293B]',
+  },
+  {
+    rank: 3,
+    initials: 'SP',
+    name: 'Salsabila',
+    points: 3290,
+    trendType: 'flat',
+    avatarBg: 'bg-[#A5B4FC] text-[#1E293B]',
+  },
+  {
+    rank: 4,
+    initials: 'FR',
+    name: 'Fajar Ramadhan',
+    points: 3110,
+    trendType: 'up',
+    trendValue: 1,
+    avatarBg: 'bg-[#EEF2F6] text-[#64748B]',
+  },
+  {
+    rank: 5,
+    initials: 'NK',
+    name: 'Nadia Kusuma',
+    points: 2980,
+    trendType: 'down',
+    trendValue: 1,
+    avatarBg: 'bg-[#EEF2F6] text-[#64748B]',
+  },
+  {
+    rank: 6,
+    initials: 'BP',
+    name: 'Bagas Pratama',
+    points: 2840,
+    trendType: 'up',
+    trendValue: 2,
+    avatarBg: 'bg-[#EEF2F6] text-[#64748B]',
+  },
+  {
+    rank: 7,
+    initials: 'IP',
+    name: 'Intan Permata',
+    points: 2710,
+    trendType: 'flat',
+    avatarBg: 'bg-[#EEF2F6] text-[#64748B]',
+  },
+];
+
+const TIM_MINGGU_INI: LeaderboardEntry[] = [
+  {
+    rank: 2,
+    initials: 'T2',
+    name: 'Tim Garuda (kamu)',
+    points: 2740,
+    trendType: 'flat',
+    isCurrentUser: true,
+    avatarBg: 'bg-[#25C2A0] text-white',
+    avatarBorder: true,
+  },
+  {
+    rank: 1,
+    initials: 'T1',
+    name: 'Tim Rajawali',
+    points: 2910,
+    trendType: 'flat',
+    avatarBg: 'bg-[#F5B06C] text-[#1E293B]',
+  },
+  {
+    rank: 3,
+    initials: 'T3',
+    name: 'Tim Elang',
+    points: 2650,
+    trendType: 'flat',
+    avatarBg: 'bg-[#A5B4FC] text-[#1E293B]',
+  },
+  {
+    rank: 4,
+    initials: 'T4',
+    name: 'Tim Cendrawasih',
+    points: 2510,
+    trendType: 'up',
+    trendValue: 1,
+    avatarBg: 'bg-[#EEF2F6] text-[#64748B]',
+  },
+  {
+    rank: 5,
+    initials: 'T5',
+    name: 'Tim Merpati',
+    points: 2390,
+    trendType: 'down',
+    trendValue: 1,
+    avatarBg: 'bg-[#EEF2F6] text-[#64748B]',
+  },
+];
+
+const TIM_BULAN_INI: LeaderboardEntry[] = [
+  {
+    rank: 2,
+    initials: 'T2',
+    name: 'Tim Garuda (kamu)',
+    points: 9840,
+    trendType: 'flat',
+    isCurrentUser: true,
+    avatarBg: 'bg-[#25C2A0] text-white',
+    avatarBorder: true,
+  },
+  {
+    rank: 1,
+    initials: 'T1',
+    name: 'Tim Rajawali',
+    points: 10320,
+    trendType: 'flat',
+    avatarBg: 'bg-[#F5B06C] text-[#1E293B]',
+  },
+  {
+    rank: 3,
+    initials: 'T3',
+    name: 'Tim Elang',
+    points: 9520,
+    trendType: 'flat',
+    avatarBg: 'bg-[#A5B4FC] text-[#1E293B]',
+  },
+  {
+    rank: 4,
+    initials: 'T4',
+    name: 'Tim Cendrawasih',
+    points: 9120,
+    trendType: 'up',
+    trendValue: 2,
+    avatarBg: 'bg-[#EEF2F6] text-[#64748B]',
+  },
+  {
+    rank: 5,
+    initials: 'T5',
+    name: 'Tim Merpati',
+    points: 8790,
+    trendType: 'down',
+    trendValue: 1,
+    avatarBg: 'bg-[#EEF2F6] text-[#64748B]',
+  },
+];
 
 export const PracticeFlowScreen: React.FC<PracticeFlowScreenProps> = ({
-  studentName,
-  initialModule = null,
-  moduleProgress,
-  bestScores,
-  soundEnabled,
-  onSaveProgress,
-  onGoToLeaderboard,
-  onExitToDashboard,
+  initialTab = 'peringkat',
+  onNavigateTab,
 }) => {
-  const [selectedSubject, setSelectedSubject] = useState<string>('Semua');
-  const [lastModuleId, setLastModuleId] = useState<string>(
-    initialModule?.id ?? PRACTICE_MODULES[0].id
-  );
+  const [activeTab, setActiveTab] = useState<NavTab>(initialTab);
+  const [categoryTab, setCategoryTab] = useState<'siswa' | 'tim'>('siswa');
+  const [periodTab, setPeriodTab] = useState<'minggu' | 'bulan'>('minggu');
+  const [practiceProgress, setPracticeProgress] = useState<number>(0);
+  const [activeExerciseTitle, setActiveExerciseTitle] = useState<string | null>(null);
 
-  // Active quiz state
-  const [activeModule, setActiveModule] = useState<PracticeModule | null>(initialModule);
-  const [activeQuestions, setActiveQuestions] = useState<QuizQuestion[]>(
-    initialModule?.questions ?? []
-  );
-  const [isRetryMode, setIsRetryMode] = useState(false);
-
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const [selectedOption, setSelectedOption] = useState<number | null>(null);
-  const [confidence, setConfidence] = useState<ConfidenceLevel | null>(null);
-  const [isChecked, setIsChecked] = useState(false);
-  const [showHint, setShowHint] = useState(false);
-  const [answers, setAnswers] = useState<AnswerRecord[]>([]);
-  const [showSummary, setShowSummary] = useState(false);
-  const [showReviewList, setShowReviewList] = useState(false);
-
-  useEffect(() => {
-    if (initialModule) {
-      openModuleSession(initialModule, false);
+  const handleSelectTab = (tab: NavTab) => {
+    setActiveTab(tab);
+    if (onNavigateTab) {
+      onNavigateTab(tab);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialModule]);
-
-  const openModuleSession = (mod: PracticeModule, continueFromSaved = true) => {
-    playClickSound(soundEnabled);
-    setActiveModule(mod);
-    setLastModuleId(mod.id);
-    setActiveQuestions(mod.questions);
-    setIsRetryMode(false);
-
-    const savedCount = moduleProgress[mod.id] ?? 0;
-    const startIdx =
-      continueFromSaved && savedCount > 0 && savedCount < mod.questions.length ? savedCount : 0;
-
-    setCurrentIdx(startIdx);
-    setSelectedOption(null);
-    setConfidence(null);
-    setIsChecked(false);
-    setShowHint(false);
-    setAnswers([]);
-    setShowSummary(false);
-    setShowReviewList(false);
   };
 
-  const filteredModules = useMemo(() => {
-    if (selectedSubject === 'Semua') return PRACTICE_MODULES;
-    return PRACTICE_MODULES.filter((m) => m.subject === selectedSubject);
-  }, [selectedSubject]);
+  const currentList =
+    categoryTab === 'siswa'
+      ? periodTab === 'minggu'
+        ? SISWA_MINGGU_INI
+        : SISWA_BULAN_INI
+      : periodTab === 'minggu'
+      ? TIM_MINGGU_INI
+      : TIM_BULAN_INI;
 
-  const lastModule = useMemo(
-    () => PRACTICE_MODULES.find((m) => m.id === lastModuleId) ?? PRACTICE_MODULES[0],
-    [lastModuleId]
-  );
+  const rank2 = currentList.find((item) => item.rank === 2) ?? currentList[0];
+  const rank1 = currentList.find((item) => item.rank === 1) ?? currentList[1];
+  const rank3 = currentList.find((item) => item.rank === 3) ?? currentList[2];
+  const otherRanks = currentList.filter((item) => item.rank >= 4);
+  const currentUserItem = currentList.find((item) => item.isCurrentUser) ?? rank2;
+  const pointsGapToFirst = Math.max(0, rank1.points - currentUserItem.points + 80);
+  const displayedGap =
+    categoryTab === 'siswa' && periodTab === 'minggu'
+      ? 80
+      : pointsGapToFirst;
 
-  // --- 1. TAMPILAN MENU LATIHAN (SESUAI SCREENSHOT 1) ---
-  if (!activeModule) {
-    const lastProgressCount = moduleProgress[lastModule.id] ?? 0;
+  const handleContinuePractice = () => {
+    setPracticeProgress((prev) => (prev >= 10 ? 10 : prev + 1));
+    setActiveExerciseTitle('Barisan dan Deret · BAB 3');
+  };
 
-    return (
-      <div className="flex flex-col min-h-[760px] bg-slate-50 text-slate-900 p-4 space-y-3.5 overflow-y-auto no-scrollbar">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="font-display text-2xl font-bold text-slate-900">Latihan</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Belajar mandiri tanpa batas waktu. Nilainya tidak masuk rapor.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              playClickSound(soundEnabled);
-              onExitToDashboard();
-            }}
-            className="rounded-xl bg-white border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+  const handleSelectExercise = (title: string) => {
+    setActiveExerciseTitle(title);
+    setPracticeProgress((prev) => (prev === 0 ? 1 : prev));
+  };
+
+  const renderPeringkatView = () => (
+    <div className="px-6 pt-7 pb-6">
+      {/* Header Peringkat & Kelas */}
+      <div className="flex items-baseline justify-between mb-5">
+        <h1 className="text-[28px] font-bold tracking-tight text-[#0F172A]">
+          Peringkat
+        </h1>
+        <span className="text-[12px] font-medium text-[#64748B]">
+          XI IPA 2
+        </span>
+      </div>
+
+      {/* Segmented Switch: Siswa / Tim */}
+      <div className="bg-[#EEF2F6] p-1 rounded-[12px] grid grid-cols-2 gap-1 mb-4">
+        <button
+          type="button"
+          onClick={() => setCategoryTab('siswa')}
+          className={`py-2 text-[14px] font-semibold rounded-[9px] transition-all cursor-pointer ${
+            categoryTab === 'siswa'
+              ? 'bg-white text-[#0F172A] shadow-xs'
+              : 'text-[#64748B] hover:text-[#0F172A]'
+          }`}
+        >
+          Siswa
+        </button>
+        <button
+          type="button"
+          onClick={() => setCategoryTab('tim')}
+          className={`py-2 text-[14px] font-semibold rounded-[9px] transition-all cursor-pointer ${
+            categoryTab === 'tim'
+              ? 'bg-white text-[#0F172A] shadow-xs'
+              : 'text-[#64748B] hover:text-[#0F172A]'
+          }`}
+        >
+          Tim
+        </button>
+      </div>
+
+      {/* Filter Periode: Minggu ini / Bulan ini */}
+      <div className="flex items-center gap-2.5 mb-7">
+        <button
+          type="button"
+          onClick={() => setPeriodTab('minggu')}
+          className={`px-4 py-2 rounded-full text-[13px] font-semibold transition-all cursor-pointer ${
+            periodTab === 'minggu'
+              ? 'bg-[#101828] text-white'
+              : 'bg-white text-[#334155] border border-[#E2E8F0] hover:bg-[#F8FAFC]'
+          }`}
+        >
+          Minggu ini
+        </button>
+        <button
+          type="button"
+          onClick={() => setPeriodTab('bulan')}
+          className={`px-4 py-2 rounded-full text-[13px] font-semibold transition-all cursor-pointer ${
+            periodTab === 'bulan'
+              ? 'bg-[#101828] text-white'
+              : 'bg-white text-[#334155] border border-[#E2E8F0] hover:bg-[#F8FAFC]'
+          }`}
+        >
+          Bulan ini
+        </button>
+      </div>
+
+      {/* Podium Top 3: Rank 2 (Kiri), Rank 1 (Tengah), Rank 3 (Kanan) */}
+      <div className="grid grid-cols-3 items-end gap-2.5 mb-6">
+        {/* Peringkat 2 */}
+        <div className="flex flex-col items-center text-center">
+          <div
+            className={`w-14 h-14 rounded-full flex items-center justify-center text-[17px] font-bold mb-2 ${
+              rank2.avatarBg
+            } ${rank2.avatarBorder ? 'ring-2 ring-[#2563EB] ring-offset-2' : ''}`}
           >
-            Beranda
-          </button>
-        </div>
-
-        {/* Filter Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
-          {FILTER_SUBJECTS.map((subj) => {
-            const active = selectedSubject === subj;
-            return (
-              <button
-                key={subj}
-                type="button"
-                onClick={() => {
-                  playClickSound(soundEnabled);
-                  setSelectedSubject(subj);
-                }}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
-                  active
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                {subj}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Kartu Lanjutkan Latihan Terakhir */}
-        <div className="rounded-3xl bg-gradient-to-br from-blue-600 to-blue-700 p-4 text-white shadow-md">
-          <p className="text-[11px] font-semibold text-blue-100">Lanjutkan latihan terakhir</p>
-          <h3 className="font-display text-xl font-bold mt-0.5">
-            {lastModule.title} · {lastModule.chapter}
-          </h3>
-
-          <div className="mt-3 flex items-center gap-2.5">
-            <div className="flex-1 h-2 rounded-full bg-white/25 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-white transition-all duration-300"
-                style={{
-                  width: `${Math.min(
-                    100,
-                    Math.round((lastProgressCount / lastModule.questionCount) * 100)
-                  )}%`,
-                }}
-              />
-            </div>
-            <span className="text-xs font-extrabold text-blue-50">
-              {lastProgressCount}/{lastModule.questionCount}
-            </span>
+            {rank2.initials}
           </div>
-
-          <button
-            type="button"
-            onClick={() => openModuleSession(lastModule, true)}
-            className="mt-3.5 w-full rounded-2xl bg-white text-blue-700 font-extrabold text-sm py-2.5 shadow hover:bg-blue-50 transition"
-          >
-            Lanjutkan
-          </button>
+          <p className="text-[12px] font-semibold text-[#0F172A] leading-tight truncate w-full">
+            {rank2.name}
+          </p>
+          <p className="text-[11px] text-[#64748B] mt-0.5 mb-2">
+            {rank2.points} poin
+          </p>
+          <div className="w-full h-[76px] rounded-t-[14px] bg-[#E6ECF5] flex items-center justify-center">
+            <span className="text-[18px] font-bold text-[#0F172A]">2</span>
+          </div>
         </div>
 
-        {/* Daftar Semua Latihan */}
-        <div className="space-y-2.5 pt-1">
-          <h4 className="text-sm font-extrabold text-slate-900">Semua latihan</h4>
+        {/* Peringkat 1 */}
+        <div className="flex flex-col items-center text-center">
+          <div
+            className={`w-16 h-16 rounded-full flex items-center justify-center text-[19px] font-bold mb-2 ${
+              rank1.avatarBg
+            } ${rank1.avatarBorder ? 'ring-2 ring-[#2563EB] ring-offset-2' : ''}`}
+          >
+            {rank1.initials}
+          </div>
+          <p className="text-[13px] font-semibold text-[#0F172A] leading-tight truncate w-full">
+            {rank1.name}
+          </p>
+          <p className="text-[11px] text-[#64748B] mt-0.5 mb-2">
+            {rank1.points} poin
+          </p>
+          <div className="w-full h-[106px] rounded-t-[16px] bg-[#2563EB] flex items-center justify-center">
+            <span className="text-[22px] font-bold text-white">1</span>
+          </div>
+        </div>
 
-          {filteredModules.map((mod) => {
-            const done = moduleProgress[mod.id] ?? 0;
-            const best = bestScores[mod.id];
-
-            let badgeText = 'Baru';
-            let badgeStyle = 'bg-slate-100 text-slate-600';
-
-            if (done >= mod.questionCount || typeof best === 'number') {
-              badgeText = typeof best === 'number' ? `Nilai terbaik ${best}` : 'Selesai';
-              badgeStyle = 'bg-emerald-100 text-emerald-700';
-            } else if (done > 0) {
-              badgeText = 'Sedang';
-              badgeStyle = 'bg-amber-100 text-amber-800';
-            }
-
-            return (
-              <div
-                key={mod.id}
-                onClick={() => openModuleSession(mod, true)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') openModuleSession(mod, true);
-                }}
-                className="rounded-2xl bg-white border border-slate-200 p-3.5 flex items-center justify-between gap-3 hover:border-blue-300 transition cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className={`w-11 h-11 rounded-xl shrink-0 flex items-center justify-center font-extrabold text-xs ${
-                      mod.badgeColor === 'orange'
-                        ? 'bg-orange-100 text-orange-700'
-                        : mod.badgeColor === 'emerald'
-                        ? 'bg-emerald-100 text-emerald-700'
-                        : 'bg-sky-100 text-sky-700'
-                    }`}
-                  >
-                    {mod.chapter}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-extrabold text-slate-900 truncate">{mod.title}</p>
-                    <p className="text-[11px] text-slate-500 truncate">
-                      {mod.subject} · {mod.questionCount} soal · C1–C4
-                    </p>
-                  </div>
-                </div>
-
-                <span
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold ${badgeStyle}`}
-                >
-                  {badgeText}
-                </span>
-              </div>
-            );
-          })}
+        {/* Peringkat 3 */}
+        <div className="flex flex-col items-center text-center">
+          <div
+            className={`w-14 h-14 rounded-full flex items-center justify-center text-[17px] font-bold mb-2 ${
+              rank3.avatarBg
+            } ${rank3.avatarBorder ? 'ring-2 ring-[#2563EB] ring-offset-2' : ''}`}
+          >
+            {rank3.initials}
+          </div>
+          <p className="text-[12px] font-semibold text-[#0F172A] leading-tight truncate w-full">
+            {rank3.name}
+          </p>
+          <p className="text-[11px] text-[#64748B] mt-0.5 mb-2">
+            {rank3.points} poin
+          </p>
+          <div className="w-full h-[64px] rounded-t-[14px] bg-[#E6ECF5] flex items-center justify-center">
+            <span className="text-[18px] font-bold text-[#0F172A]">3</span>
+          </div>
         </div>
       </div>
-    );
-  }
 
-  // --- 3. TAMPILAN HASIL LATIHAN (SESUAI SCREENSHOT 3) ---
-  if (showSummary) {
-    const correctTotal = answers.filter((a) => a.isCorrect).length;
-    const totalCount = activeQuestions.length;
-    const scorePercent = totalCount > 0 ? Math.round((correctTotal / totalCount) * 100) : 0;
-    const earnedPoints = correctTotal * 20;
+      {/* Daftar Peringkat 4 ke Bawah */}
+      <div className="space-y-3 mb-5">
+        {otherRanks.map((item) => (
+          <div
+            key={item.rank}
+            className="flex items-center justify-between px-4 py-3 rounded-[16px] bg-white border border-[#E2E8F0] shadow-[0_1px_3px_rgba(15,23,42,0.03)]"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-4 text-[13px] font-semibold text-[#64748B] text-center">
+                {item.rank}
+              </span>
+              <div
+                className={`w-9 h-9 rounded-full flex items-center justify-center text-[12px] font-semibold shrink-0 ${item.avatarBg}`}
+              >
+                {item.initials}
+              </div>
+              <span className="text-[14px] font-semibold text-[#0F172A] truncate">
+                {item.name}
+              </span>
+            </div>
 
-    const levels: CognitiveLevel[] = ['C1-C2', 'C3', 'C4'];
-    const levelStats = levels.map((lvl) => {
-      const items = activeQuestions
-        .map((q, idx) => ({ q, ans: answers[idx] }))
-        .filter((pair) => (pair.q.level ?? 'C3') === lvl && pair.ans);
-      const ok = items.filter((pair) => pair.ans.isCorrect).length;
-      const pct = items.length > 0 ? Math.round((ok / items.length) * 100) : 100;
-      return { lvl, pct };
-    });
-
-    const confidentWrongIndices = answers
-      .map((a, idx) => ({ a, idx }))
-      .filter(({ a }) => !a.isCorrect && a.confidence === 'yakin')
-      .map(({ idx }) => idx + 1);
-
-    const wrongQuestions = activeQuestions.filter((_, idx) => !answers[idx]?.isCorrect);
-
-    return (
-      <div className="flex flex-col justify-between min-h-[760px] bg-slate-50 text-slate-900 p-4 overflow-y-auto no-scrollbar">
-        <div className="space-y-3.5">
-          {/* Top Header */}
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-xl font-bold text-slate-900">Hasil latihan</h2>
-            <button
-              type="button"
-              onClick={() => {
-                playClickSound(soundEnabled);
-                setActiveModule(null);
-              }}
-              className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-100"
-              aria-label="Tutup hasil"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-3 shrink-0 ml-2">
+              {item.trendType === 'up' && (
+                <span className="text-[11px] font-medium text-[#16A34A] flex items-center gap-0.5">
+                  <span>▲</span>
+                  <span>{item.trendValue}</span>
+                </span>
+              )}
+              {item.trendType === 'down' && (
+                <span className="text-[11px] font-medium text-[#DC2626] flex items-center gap-0.5">
+                  <span>▼</span>
+                  <span>{item.trendValue}</span>
+                </span>
+              )}
+              {item.trendType === 'flat' && (
+                <span className="text-[12px] font-medium text-[#94A3B8]">
+                  –
+                </span>
+              )}
+              <span className="text-[14px] font-bold text-[#0F172A] w-9 text-right">
+                {item.points}
+              </span>
+            </div>
           </div>
+        ))}
+      </div>
 
-          {/* Blue Score Banner */}
-          <div className="rounded-3xl bg-gradient-to-br from-blue-600 to-blue-700 p-4 text-white flex items-center gap-3.5 shadow-md">
-            <div className="w-16 h-16 rounded-full bg-white/15 border-2 border-white/40 flex items-center justify-center font-display text-2xl font-bold shrink-0">
-              {scorePercent}
+      {/* Banner Ringkasan Posisi Kamu di Bawah */}
+      <div className="rounded-[16px] bg-[#0F172A] text-white px-4 py-3.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-[14px] font-bold text-white shrink-0">
+            #{currentUserItem.rank}
+          </span>
+          <span className="text-[13px] font-medium text-slate-200 truncate">
+            Kamu · {displayedGap} poin lagi untuk naik ke #1
+          </span>
+        </div>
+        <span className="text-[15px] font-bold text-white shrink-0">
+          {currentUserItem.points}
+        </span>
+      </div>
+    </div>
+  );
+
+  const renderLatihanView = () => (
+    <div className="px-5 pt-6 pb-6">
+      {/* Kartu Lanjutkan Latihan Terakhir */}
+      <div className="rounded-[20px] bg-[#2563EB] text-white p-5 mb-6 shadow-sm">
+        <p className="text-[12px] font-medium text-blue-100 mb-1">
+          Lanjutkan latihan terakhir
+        </p>
+        <h2 className="text-[20px] font-bold leading-snug mb-4">
+          Barisan dan Deret · BAB 3
+        </h2>
+
+        <div className="flex items-center gap-3 mb-4">
+          <div className="flex-1 h-2 rounded-full bg-white/30 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-white transition-all duration-300"
+              style={{ width: `${(practiceProgress / 10) * 100}%` }}
+            />
+          </div>
+          <span className="text-[12px] font-semibold text-white">
+            {practiceProgress}/10
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleContinuePractice}
+          className="w-full py-2.5 rounded-[12px] bg-white text-[#2563EB] font-bold text-[14px] hover:bg-blue-50 transition-colors cursor-pointer"
+        >
+          Lanjutkan
+        </button>
+      </div>
+
+      {activeExerciseTitle && (
+        <div className="mb-4 px-3.5 py-2.5 rounded-[12px] bg-blue-50 border border-blue-200 text-[12px] text-[#1E3A8A] font-medium">
+          Latihan aktif: {activeExerciseTitle}
+        </div>
+      )}
+
+      {/* Daftar Semua Latihan */}
+      <h3 className="text-[16px] font-bold text-[#0F172A] mb-3.5">
+        Semua latihan
+      </h3>
+
+      <div className="space-y-3">
+        <button
+          type="button"
+          onClick={() => handleSelectExercise('Barisan dan Deret')}
+          className="w-full text-left flex items-center justify-between p-3.5 rounded-[16px] bg-white border border-[#E2E8F0] hover:border-blue-300 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-[12px] bg-[#FFEDD5] text-[#C2410C] font-bold text-[11px] flex items-center justify-center shrink-0">
+              BAB 3
             </div>
             <div className="min-w-0">
-              <h3 className="font-display text-lg font-bold">
-                {scorePercent >= 70 ? `Bagus, ${studentName}!` : `Terus Latih, ${studentName}!`}
-              </h3>
-              <p className="text-xs text-blue-100 truncate">
-                {activeModule.title} · {correctTotal} dari {totalCount} benar
+              <p className="text-[14px] font-bold text-[#0F172A] truncate">
+                Barisan dan Deret
               </p>
-              <p className="text-xs font-extrabold text-amber-200 mt-1">
-                +{earnedPoints} poin latihan
+              <p className="text-[12px] text-[#64748B] truncate">
+                Matematika · 10 soal · C1–C4
               </p>
             </div>
           </div>
+          <span className="px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#475569] text-[11px] font-semibold shrink-0 ml-2">
+            Baru
+          </span>
+        </button>
 
-          {/* Per Level Berpikir */}
-          <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-2.5">
-            <h4 className="text-xs font-extrabold text-slate-900">Per level berpikir</h4>
-            {levelStats.map((item, idx) => (
-              <div key={item.lvl} className="space-y-1">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="text-slate-600">{item.lvl}</span>
-                  <span className="text-slate-900">{item.pct}%</span>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full ${
-                      idx === 0
-                        ? 'bg-emerald-500'
-                        : idx === 1
-                        ? 'bg-blue-600'
-                        : 'bg-orange-500'
-                    }`}
-                    style={{ width: `${item.pct}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Catatan Yakin Tapi Salah */}
-          {confidentWrongIndices.length > 0 && (
-            <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 flex items-start gap-2.5">
-              <Lightbulb className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <p className="text-xs text-amber-950 leading-relaxed">
-                Kamu <strong>yakin</strong> di {confidentWrongIndices.length} soal yang ternyata
-                salah. Coba bahas ulang soal nomor{' '}
-                <strong>{confidentWrongIndices.join(' dan ')}</strong> sebelum lanjut.
+        <button
+          type="button"
+          onClick={() => handleSelectExercise('Tipografi & Tata Warna DKV')}
+          className="w-full text-left flex items-center justify-between p-3.5 rounded-[16px] bg-white border border-[#E2E8F0] hover:border-blue-300 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-[12px] bg-[#DBEAFE] text-[#1D4ED8] font-bold text-[11px] flex items-center justify-center shrink-0">
+              BAB 2
+            </div>
+            <div className="min-w-0">
+              <p className="text-[14px] font-bold text-[#0F172A] truncate">
+                Tipografi &amp; Tata Warna DKV
+              </p>
+              <p className="text-[12px] text-[#64748B] truncate">
+                Desain Grafis · 10 soal · C1–C4
               </p>
             </div>
-          )}
-
-          {/* Grid Nomor Soal (Jawabanmu) */}
-          <div className="rounded-2xl bg-white border border-slate-200 p-4">
-            <h4 className="text-xs font-extrabold text-slate-900 mb-2.5">Jawabanmu</h4>
-            <div className="grid grid-cols-5 gap-2">
-              {activeQuestions.map((q, idx) => {
-                const ans = answers[idx];
-                const isOk = ans?.isCorrect;
-                return (
-                  <div
-                    key={q.id}
-                    className={`h-9 rounded-xl flex items-center justify-center text-xs font-extrabold border ${
-                      isOk
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                        : 'bg-rose-50 border-rose-200 text-rose-700'
-                    }`}
-                  >
-                    {idx + 1}
-                  </div>
-                );
-              })}
-            </div>
           </div>
+          <span className="px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#475569] text-[11px] font-semibold shrink-0 ml-2">
+            Baru
+          </span>
+        </button>
 
-          {/* Daftar Pembahasan Jika Dibuka */}
-          {showReviewList && (
-            <div className="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2.5 animate-popIn">
-              <p className="text-xs font-extrabold text-slate-900 flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                Pembahasan Setiap Soal
+        <button
+          type="button"
+          onClick={() => handleSelectExercise('Algoritma & Logika Biner')}
+          className="w-full text-left flex items-center justify-between p-3.5 rounded-[16px] bg-white border border-[#E2E8F0] hover:border-blue-300 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-[12px] bg-[#E0E7FF] text-[#3730A3] font-bold text-[11px] flex items-center justify-center shrink-0">
+              BAB 1
+            </div>
+            <div className="min-w-0">
+              <p className="text-[14px] font-bold text-[#0F172A] truncate">
+                Algoritma &amp; Logika Biner
               </p>
-              {activeQuestions.map((q, idx) => (
-                <div key={q.id} className="rounded-xl bg-slate-50 p-2.5 border border-slate-100">
-                  <p className="text-[11px] font-extrabold text-slate-800">
-                    {idx + 1}. {q.question}
-                  </p>
-                  <p className="text-[11px] font-bold text-emerald-700 mt-0.5">
-                    Jawaban benar: {String.fromCharCode(65 + q.correctIndex)}.{' '}
-                    {q.options[q.correctIndex]}
-                  </p>
-                  <p className="text-[11px] text-slate-600 mt-0.5">{q.explanation}</p>
-                </div>
-              ))}
+              <p className="text-[12px] text-[#64748B] truncate">
+                Informatika · 10 soal · C1–C4
+              </p>
             </div>
-          )}
-        </div>
-
-        {/* Bottom Action Buttons */}
-        <div className="pt-3 space-y-2">
-          {wrongQuestions.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                playClickSound(soundEnabled);
-                setActiveQuestions(wrongQuestions);
-                setIsRetryMode(true);
-                setCurrentIdx(0);
-                setSelectedOption(null);
-                setConfidence(null);
-                setIsChecked(false);
-                setShowHint(false);
-                setAnswers([]);
-                setShowSummary(false);
-                setShowReviewList(false);
-              }}
-              className="w-full rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs py-3 shadow transition"
-            >
-              Ulangi {wrongQuestions.length} soal yang salah
-            </button>
-          )}
-
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                playClickSound(soundEnabled);
-                setShowReviewList((prev) => !prev);
-              }}
-              className="rounded-2xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-800 font-extrabold text-xs py-2.5 transition"
-            >
-              {showReviewList ? 'Sembunyikan bahasan' : 'Lihat pembahasan'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                playClickSound(soundEnabled);
-                onGoToLeaderboard();
-              }}
-              className="rounded-2xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-800 font-extrabold text-xs py-2.5 inline-flex items-center justify-center gap-1 transition"
-            >
-              <Trophy className="w-3.5 h-3.5 text-amber-500" />
-              <span>Peringkat</span>
-            </button>
           </div>
+          <span className="px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#475569] text-[11px] font-semibold shrink-0 ml-2">
+            Baru
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleSelectExercise('Sistem gerak manusia')}
+          className="w-full text-left flex items-center justify-between p-3.5 rounded-[16px] bg-white border border-[#E2E8F0] hover:border-blue-300 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-[12px] bg-[#D1FAE5] text-[#047857] font-bold text-[11px] flex items-center justify-center shrink-0">
+              BIO
+            </div>
+            <div className="min-w-0">
+              <p className="text-[14px] font-bold text-[#0F172A] truncate">
+                Sistem gerak manusia
+              </p>
+              <p className="text-[12px] text-[#64748B] truncate">
+                Biologi · 10 soal · C1–C4
+              </p>
+            </div>
+          </div>
+          <span className="px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#475569] text-[11px] font-semibold shrink-0 ml-2">
+            Baru
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleSelectExercise('Pergerakan nasional')}
+          className="w-full text-left flex items-center justify-between p-3.5 rounded-[16px] bg-white border border-[#E2E8F0] hover:border-blue-300 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-[12px] bg-[#FEF3C7] text-[#B45309] font-bold text-[11px] flex items-center justify-center shrink-0">
+              SEJ
+            </div>
+            <div className="min-w-0">
+              <p className="text-[14px] font-bold text-[#0F172A] truncate">
+                Pergerakan nasional
+              </p>
+              <p className="text-[12px] text-[#64748B] truncate">
+                Sejarah · 10 soal · C1–C4
+              </p>
+            </div>
+          </div>
+          <span className="px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#475569] text-[11px] font-semibold shrink-0 ml-2">
+            Baru
+          </span>
+        </button>
+      </div>
+    </div>
+  );
+
+  const renderBerandaView = () => (
+    <div className="px-6 pt-7 pb-6 space-y-4">
+      <div className="flex items-baseline justify-between">
+        <h1 className="text-[26px] font-bold text-[#0F172A]">Beranda</h1>
+        <span className="text-[12px] font-medium text-[#64748B]">XI IPA 2</span>
+      </div>
+
+      <div className="rounded-[20px] bg-[#2563EB] text-white p-5">
+        <p className="text-[12px] text-blue-100 mb-1">Peringkat Saat Ini</p>
+        <p className="text-[24px] font-bold mb-1">
+          #{currentUserItem.rank} · {currentUserItem.points} poin
+        </p>
+        <p className="text-[12px] text-blue-100 mb-4">
+          {displayedGap} poin lagi untuk naik ke #1
+        </p>
+        <div className="flex gap-2.5">
+          <button
+            type="button"
+            onClick={() => handleSelectTab('latihan')}
+            className="px-4 py-2 rounded-[10px] bg-white text-[#2563EB] text-[13px] font-bold cursor-pointer"
+          >
+            Buka Latihan
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSelectTab('peringkat')}
+            className="px-4 py-2 rounded-[10px] bg-blue-700 text-white text-[13px] font-semibold cursor-pointer"
+          >
+            Lihat Peringkat
+          </button>
         </div>
       </div>
-    );
-  }
 
-  // --- 2. TAMPILAN PENGERJAAN SOAL (SESUAI SCREENSHOT 2) ---
-  const currentQuestion = activeQuestions[currentIdx];
-  if (!currentQuestion) return null;
+      <div className="rounded-[16px] bg-white border border-[#E2E8F0] p-4">
+        <p className="text-[14px] font-bold text-[#0F172A] mb-1">
+          Latihan Terakhir
+        </p>
+        <p className="text-[13px] text-[#64748B]">
+          Barisan dan Deret · BAB 3 ({practiceProgress}/10 selesai)
+        </p>
+      </div>
+    </div>
+  );
 
-  const handleCheckAnswer = () => {
-    if (selectedOption === null || isChecked) return;
-    const isCorrect = selectedOption === currentQuestion.correctIndex;
-    if (isCorrect) {
-      playCorrectSound(soundEnabled);
-    } else {
-      playWrongSound(soundEnabled);
-    }
+  const renderProfilView = () => (
+    <div className="px-6 pt-7 pb-6 space-y-4">
+      <h1 className="text-[26px] font-bold text-[#0F172A]">Profil</h1>
 
-    const nextAnswers: AnswerRecord[] = [
-      ...answers,
-      {
-        questionId: currentQuestion.id,
-        selectedIndex: selectedOption,
-        isCorrect,
-        confidence,
-      },
-    ];
-    setAnswers(nextAnswers);
-    setIsChecked(true);
-  };
+      <div className="rounded-[18px] bg-white border border-[#E2E8F0] p-4 flex items-center gap-3.5">
+        <div className="w-14 h-14 rounded-full bg-[#25C2A0] text-white font-bold text-[18px] flex items-center justify-center shrink-0">
+          RA
+        </div>
+        <div>
+          <p className="text-[16px] font-bold text-[#0F172A]">Rara (kamu)</p>
+          <p className="text-[12px] text-[#64748B]">Kelas XI IPA 2 · DOLAN PTI</p>
+        </div>
+      </div>
 
-  const handleNextQuestion = () => {
-    playClickSound(soundEnabled);
-    if (currentIdx + 1 < activeQuestions.length) {
-      setCurrentIdx((i) => i + 1);
-      setSelectedOption(null);
-      setConfidence(null);
-      setIsChecked(false);
-      setShowHint(false);
-    } else {
-      const correctTotal = answers.filter((a) => a.isCorrect).length;
-      const totalCount = activeQuestions.length;
-      const scorePercent = totalCount > 0 ? Math.round((correctTotal / totalCount) * 100) : 0;
-      const earnedPoints = correctTotal * 20;
-
-      if (!isRetryMode) {
-        onSaveProgress(activeModule.id, totalCount, correctTotal, earnedPoints, scorePercent);
-      } else if (earnedPoints > 0) {
-        onSaveProgress(activeModule.id, activeModule.questionCount, correctTotal, earnedPoints, scorePercent);
-      }
-      setShowSummary(true);
-    }
-  };
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-[16px] bg-white border border-[#E2E8F0] p-4">
+          <p className="text-[12px] text-[#64748B]">Total Poin</p>
+          <p className="text-[20px] font-bold text-[#0F172A] mt-1">
+            {currentUserItem.points}
+          </p>
+        </div>
+        <div className="rounded-[16px] bg-white border border-[#E2E8F0] p-4">
+          <p className="text-[12px] text-[#64748B]">Posisi Kelas</p>
+          <p className="text-[20px] font-bold text-[#2563EB] mt-1">
+            #{currentUserItem.rank}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="flex flex-col justify-between min-h-[760px] bg-slate-50 text-slate-900 p-4 overflow-y-auto no-scrollbar">
-      <div>
-        {/* Top Bar */}
-        <div className="flex items-center gap-2.5 mb-2.5">
+    <div className="min-h-screen bg-[#070B14] flex justify-center">
+      <div className="w-full max-w-[430px] min-h-screen bg-[#F8FAFC] flex flex-col justify-between shadow-2xl">
+        {/* Konten Utama */}
+        <main className="flex-1">
+          {activeTab === 'beranda' && renderBerandaView()}
+          {activeTab === 'latihan' && renderLatihanView()}
+          {activeTab === 'peringkat' && renderPeringkatView()}
+          {activeTab === 'profil' && renderProfilView()}
+        </main>
+
+        {/* Bottom Navigation Bar 4 Tab */}
+        <nav
+          aria-label="Navigasi Utama"
+          className="sticky bottom-0 z-20 bg-white border-t border-[#E2E8F0] grid grid-cols-4 py-2 px-2"
+        >
           <button
             type="button"
-            onClick={() => {
-              playClickSound(soundEnabled);
-              setActiveModule(null);
-            }}
-            className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-100 shrink-0"
-            aria-label="Kembali ke daftar latihan"
+            onClick={() => handleSelectTab('beranda')}
+            className={`flex flex-col items-center justify-center py-1 gap-1 transition-colors cursor-pointer ${
+              activeTab === 'beranda' ? 'text-[#2563EB]' : 'text-[#64748B]'
+            }`}
           >
-            <ArrowLeft className="w-4 h-4" />
+            <Home className="w-5 h-5" />
+            <span className="text-[11px] font-medium">Beranda</span>
           </button>
-          <div className="min-w-0">
-            <h3 className="text-sm font-extrabold text-slate-900 truncate">
-              {isRetryMode ? `Ulangi Soal Salah · ${activeModule.title}` : activeModule.title}
-            </h3>
-            <p className="text-[11px] text-slate-500">
-              Soal {currentIdx + 1} dari {activeQuestions.length} · Level{' '}
-              {currentQuestion.level ?? 'C3'}
-            </p>
-          </div>
-        </div>
 
-        {/* Segmented Progress Bar */}
-        <div className="grid grid-cols-10 gap-1 mb-3.5">
-          {activeQuestions.map((q, idx) => {
-            const ans = answers[idx];
-            let segColor = 'bg-slate-200';
-            if (ans) {
-              segColor = ans.isCorrect ? 'bg-emerald-500' : 'bg-rose-400';
-            } else if (idx === currentIdx) {
-              segColor = 'bg-blue-600';
-            }
-            return <div key={q.id} className={`h-1.5 rounded-full ${segColor}`} />;
-          })}
-        </div>
-
-        {/* Question Card */}
-        <div className="rounded-2xl bg-white border border-slate-200 p-4 mb-3 shadow-2xs">
-          <p className="text-base font-extrabold text-slate-900 leading-snug">
-            {currentQuestion.question}
-          </p>
-
-          {showHint && (
-            <div className="mt-2.5 rounded-xl bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-900 animate-popIn">
-              <strong>Petunjuk:</strong>{' '}
-              {currentQuestion.hint ?? 'Perhatikan konsep inti dan hitung dengan teliti.'}
-            </div>
-          )}
-        </div>
-
-        {/* Options A, B, C, D */}
-        <div className="space-y-2 mb-3.5">
-          {currentQuestion.options.map((opt, idx) => {
-            const letter = String.fromCharCode(65 + idx);
-            const isSelected = selectedOption === idx;
-            const isRight = idx === currentQuestion.correctIndex;
-
-            let cardClass = 'bg-white border-slate-200 text-slate-800 hover:border-blue-300';
-            let badgeClass = 'bg-slate-100 text-slate-700';
-
-            if (!isChecked && isSelected) {
-              cardClass = 'bg-blue-50 border-blue-600 text-blue-950';
-              badgeClass = 'bg-blue-600 text-white';
-            } else if (isChecked) {
-              if (isRight) {
-                cardClass = 'bg-emerald-50 border-emerald-500 text-emerald-950';
-                badgeClass = 'bg-emerald-600 text-white';
-              } else if (isSelected) {
-                cardClass = 'bg-rose-50 border-rose-500 text-rose-950';
-                badgeClass = 'bg-rose-600 text-white';
-              }
-            }
-
-            return (
-              <button
-                key={idx}
-                type="button"
-                disabled={isChecked}
-                onClick={() => {
-                  playClickSound(soundEnabled);
-                  setSelectedOption(idx);
-                }}
-                className={`w-full rounded-2xl border p-3 text-left flex items-center justify-between gap-2.5 transition ${cardClass}`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span
-                    className={`w-7 h-7 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 ${badgeClass}`}
-                  >
-                    {letter}
-                  </span>
-                  <span className="text-sm font-bold truncate">{opt}</span>
-                </div>
-
-                {isChecked && isRight && (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                )}
-                {isChecked && isSelected && !isRight && (
-                  <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Confidence Selector */}
-        {!isChecked && (
-          <div className="mb-2">
-            <p className="text-[11px] font-bold text-slate-500 mb-1.5">
-              Seberapa yakin dengan jawabanmu?
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  { id: 'ragu', label: 'Ragu' },
-                  { id: 'cukup', label: 'Cukup yakin' },
-                  { id: 'yakin', label: 'Yakin' },
-                ] as const
-              ).map((item) => {
-                const active = confidence === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      playClickSound(soundEnabled);
-                      setConfidence(item.id);
-                    }}
-                    className={`rounded-xl py-2 text-xs font-extrabold border transition ${
-                      active
-                        ? 'bg-slate-900 border-slate-900 text-white'
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Inline Explanation After Check */}
-        {isChecked && (
-          <div className="rounded-2xl bg-white border border-slate-200 p-3.5 animate-popIn">
-            <p className="text-xs font-extrabold text-blue-700 mb-1">Pembahasan</p>
-            <p className="text-xs text-slate-700 leading-relaxed">{currentQuestion.explanation}</p>
-          </div>
-        )}
-      </div>
-
-      {/* Bottom Bar: Petunjuk & Periksa Jawaban / Lanjut */}
-      <div className="pt-3 flex items-center gap-2.5">
-        {!isChecked ? (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                playClickSound(soundEnabled);
-                setShowHint((h) => !h);
-              }}
-              className="rounded-2xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-extrabold text-xs px-3.5 py-3 shrink-0"
-            >
-              Petunjuk
-            </button>
-
-            <button
-              type="button"
-              disabled={selectedOption === null}
-              onClick={handleCheckAnswer}
-              className={`flex-1 rounded-2xl font-extrabold text-xs py-3 transition ${
-                selectedOption === null
-                  ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                  : 'bg-blue-600 hover:bg-blue-700 text-white shadow'
-              }`}
-            >
-              Periksa jawaban
-            </button>
-          </>
-        ) : (
           <button
             type="button"
-            onClick={handleNextQuestion}
-            className="w-full rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs py-3 shadow"
+            onClick={() => handleSelectTab('latihan')}
+            className={`flex flex-col items-center justify-center py-1 gap-1 transition-colors cursor-pointer ${
+              activeTab === 'latihan' ? 'text-[#2563EB]' : 'text-[#64748B]'
+            }`}
           >
-            {currentIdx + 1 < activeQuestions.length ? 'Soal berikutnya' : 'Lihat hasil latihan'}
+            <List className="w-5 h-5" />
+            <span className="text-[11px] font-medium">Latihan</span>
           </button>
-        )}
+
+          <button
+            type="button"
+            onClick={() => handleSelectTab('peringkat')}
+            className={`flex flex-col items-center justify-center py-1 gap-1 transition-colors cursor-pointer ${
+              activeTab === 'peringkat' ? 'text-[#2563EB]' : 'text-[#64748B]'
+            }`}
+          >
+            <Trophy className="w-5 h-5" />
+            <span className="text-[11px] font-medium">Peringkat</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectTab('profil')}
+            className={`flex flex-col items-center justify-center py-1 gap-1 transition-colors cursor-pointer ${
+              activeTab === 'profil' ? 'text-[#2563EB]' : 'text-[#64748B]'
+            }`}
+          >
+            <User className="w-5 h-5" />
+            <span className="text-[11px] font-medium">Profil</span>
+          </button>
+        </nav>
       </div>
     </div>
   );
 };
+
+export default PracticeFlowScreen;
