@@ -15,6 +15,7 @@ import {
   Camera,
   Trash2,
   LogOut,
+  Gamepad2,
 } from 'lucide-react';
 import { LeaderboardEntry, PRACTICE_MODULES, PracticeModule } from '../data/questions';
 
@@ -28,6 +29,7 @@ interface StudentDashboardProps {
   rankPosition: number;
   leaderboard: LeaderboardEntry[];
   moduleProgress: Record<string, number>;
+  bestScores: Record<string, number>;
   soundEnabled: boolean;
   musicEnabled: boolean;
   onToggleSound: () => void;
@@ -36,6 +38,7 @@ interface StudentDashboardProps {
   onChangeAvatar: (newAvatarUrl: string | null) => void;
   onStartLiveArena: (roomCode: string, nickname: string) => void;
   onStartModule: (mod: PracticeModule) => void;
+  onOpenMiniGames: () => void;
   onBackToLanding: () => void;
   activeTab: 'beranda' | 'latihan' | 'peringkat' | 'profil';
   onTabChange: (tab: 'beranda' | 'latihan' | 'peringkat' | 'profil') => void;
@@ -51,6 +54,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   rankPosition,
   leaderboard,
   moduleProgress,
+  bestScores,
   soundEnabled,
   musicEnabled,
   onToggleSound,
@@ -59,6 +63,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   onChangeAvatar,
   onStartLiveArena,
   onStartModule,
+  onOpenMiniGames,
   onBackToLanding,
   activeTab,
   onTabChange,
@@ -126,7 +131,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
   return (
     <div className="flex flex-col min-h-[760px] bg-slate-50 text-slate-900">
-      {/* Top Header: Klik badge/foto profil selalu masuk ke menu Profil */}
       <header className="flex items-center justify-between px-4 pt-4 pb-3 bg-white border-b border-slate-100">
         <div className="flex items-center gap-2.5">
           <button
@@ -178,11 +182,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         </div>
       </header>
 
-      {/* Main Scrollable Content */}
       <main className="flex-1 px-4 py-3.5 space-y-3.5 overflow-y-auto no-scrollbar">
         {activeTab === 'beranda' && (
           <>
-            {/* Live Class Banner Card */}
             <div className="rounded-3xl bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 p-4 text-white shadow-lg shadow-blue-600/20">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-blue-100 mb-1.5">
                 <span className="w-2 h-2 rounded-full bg-amber-300 animate-pulse" />
@@ -213,7 +215,30 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               </button>
             </div>
 
-            {/* Room Code Entry Card */}
+            <button
+              type="button"
+              onClick={onOpenMiniGames}
+              className="w-full text-left rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500 p-3.5 text-white flex items-center justify-between shadow-md hover:opacity-95 transition"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
+                  <Gamepad2 className="w-5 h-5 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-sm font-extrabold truncate">Zona Mini-Game Seru</p>
+                    <span className="rounded-full bg-slate-950/30 px-2 py-0.5 text-[9px] font-extrabold uppercase">
+                      Combo x4
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-amber-50 truncate">
+                    Color Studio · Alur Logika · Sakelar Biner
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -237,7 +262,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               <ArrowRight className="w-4 h-4 text-slate-400" />
             </button>
 
-            {/* 3-Column Metrics Row */}
             <div className="grid grid-cols-3 gap-2.5">
               <div className="rounded-2xl bg-white border border-slate-200/80 p-3">
                 <p className="text-[10px] font-bold text-slate-400">Poin minggu ini</p>
@@ -282,7 +306,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               </div>
             </div>
 
-            {/* Latihan Mandiri Section */}
             <div className="space-y-2.5 pt-0.5">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-extrabold text-slate-900">Latihan mandiri</h3>
@@ -297,11 +320,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
               {PRACTICE_MODULES.slice(0, 2).map((mod) => {
                 const doneCount = moduleProgress[mod.id] ?? 0;
+                const best = bestScores[mod.id];
                 const statusLabel =
-                  doneCount === 0
+                  doneCount === 0 && typeof best !== 'number'
                     ? `baru · 0/${mod.questionCount}`
-                    : doneCount >= mod.questionCount
-                    ? `selesai ${mod.questionCount}/${mod.questionCount}`
+                    : doneCount >= mod.questionCount || typeof best === 'number'
+                    ? `selesai${typeof best === 'number' ? ` · nilai ${best}` : ''}`
                     : `lanjut ${doneCount}/${mod.questionCount}`;
 
                 return (
@@ -334,61 +358,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                         mod.badgeColor === 'orange' ? 'bg-blue-600' : 'bg-emerald-600'
                       }`}
                     >
-                      Main
+                      {doneCount > 0 && doneCount < mod.questionCount ? 'Lanjutkan' : 'Main'}
                     </button>
                   </div>
                 );
               })}
             </div>
           </>
-        )}
-
-        {activeTab === 'latihan' && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-lg font-bold text-slate-900">Semua Latihan Mandiri</h3>
-              <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">
-                {PRACTICE_MODULES.length} Modul (10 Soal/Modul)
-              </span>
-            </div>
-
-            {PRACTICE_MODULES.map((mod) => {
-              const doneCount = moduleProgress[mod.id] ?? 0;
-              return (
-                <div
-                  key={mod.id}
-                  className="rounded-2xl bg-white border border-slate-200 p-4 flex items-center justify-between gap-3 shadow-xs"
-                >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`w-12 h-12 rounded-xl flex items-center justify-center font-extrabold text-xs ${
-                        mod.badgeColor === 'orange'
-                          ? 'bg-orange-100 text-orange-700'
-                          : mod.badgeColor === 'emerald'
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-sky-100 text-sky-700'
-                      }`}
-                    >
-                      {mod.chapter}
-                    </div>
-                    <div>
-                      <p className="text-sm font-extrabold text-slate-900">{mod.title}</p>
-                      <p className="text-xs text-slate-500">
-                        {mod.subject} · {mod.questionCount} soal · progres {doneCount}/{mod.questionCount}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onStartModule(mod)}
-                    className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold px-4 py-2 transition"
-                  >
-                    Main
-                  </button>
-                </div>
-              );
-            })}
-          </div>
         )}
 
         {activeTab === 'peringkat' && (
@@ -452,7 +428,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <span>Profil Siswa · SMK Nurul Huda</span>
               </div>
 
-              {/* Foto Profil & Upload */}
               <div className="flex items-center gap-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 p-3">
                 <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 font-extrabold text-xl flex items-center justify-center border-2 border-emerald-200 overflow-hidden shrink-0">
                   {avatarUrl ? (
@@ -585,7 +560,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         )}
       </main>
 
-      {/* Bottom Navigation Bar */}
       <nav className="grid grid-cols-4 bg-white border-t border-slate-200 py-2 px-2">
         {[
           { id: 'beranda', label: 'Beranda', icon: Home },
@@ -611,7 +585,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         })}
       </nav>
 
-      {/* Room Join Modal */}
       {showRoomModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-sm rounded-3xl bg-[#0b1021] text-white p-6 border border-slate-800 shadow-2xl animate-popIn">
