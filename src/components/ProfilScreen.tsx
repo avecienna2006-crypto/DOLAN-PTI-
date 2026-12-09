@@ -10,40 +10,10 @@ export interface ProfilScreenProps {
   accuracy: number;
   streakDays: number;
   rankPosition: number;
-  soundEnabled?: boolean;
+  soundEnabled: boolean;
   onChangeName: (name: string) => void;
   onChangeAvatar: (avatarUrl: string | null) => void;
   onBack: () => void;
-}
-
-export function ProfileBadgeR({
-  label = 'R',
-  avatarUrl,
-  sizeClass = 'h-9 w-9 text-xs',
-}: {
-  label?: string;
-  avatarUrl?: string | null;
-  sizeClass?: string;
-}) {
-  const initial = (label?.trim()?.[0] || 'R').toUpperCase();
-
-  if (avatarUrl) {
-    return (
-      <img
-        src={avatarUrl}
-        alt={`Foto profil ${label}`}
-        className={`${sizeClass} rounded-full object-cover border-2 border-blue-200 shadow-sm shrink-0`}
-      />
-    );
-  }
-
-  return (
-    <span
-      className={`${sizeClass} inline-flex items-center justify-center rounded-full bg-blue-600 text-white font-extrabold shadow-sm select-none shrink-0`}
-    >
-      {initial}
-    </span>
-  );
 }
 
 export function ProfilScreen({
@@ -54,7 +24,7 @@ export function ProfilScreen({
   accuracy,
   streakDays,
   rankPosition,
-  soundEnabled = true,
+  soundEnabled,
   onChangeName,
   onChangeAvatar,
   onBack,
@@ -67,7 +37,7 @@ export function ProfilScreen({
     setNameInput(studentName);
   }, [studentName]);
 
-  const showTempStatus = (msg: string) => {
+  const showStatus = (msg: string) => {
     setStatusMessage(msg);
     setTimeout(() => setStatusMessage(null), 2200);
   };
@@ -77,47 +47,48 @@ export function ProfilScreen({
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      showTempStatus('Pilih file gambar (JPG, PNG, WEBP).');
+      showStatus('Pilih file gambar (JPG, PNG, WEBP).');
       return;
     }
 
     if (file.size > 2 * 1024 * 1024) {
-      showTempStatus('Ukuran foto maksimal 2 MB.');
+      showStatus('Ukuran foto maksimal 2 MB.');
       return;
     }
 
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
+        playClickSound(soundEnabled);
         onChangeAvatar(reader.result);
-        showTempStatus('Foto profil berhasil diperbarui.');
+        showStatus('Foto profil berhasil diperbarui.');
       }
     };
     reader.readAsDataURL(file);
     e.target.value = '';
   };
 
-  const handleResetPhoto = () => {
+  const handleResetAvatar = () => {
     playClickSound(soundEnabled);
     onChangeAvatar(null);
-    showTempStatus('Kembali ke avatar maskot.');
+    showStatus('Kembali ke maskot profil.');
   };
 
-  const handleSaveName = (e: FormEvent) => {
+  const handleSubmitName = (e: FormEvent) => {
     e.preventDefault();
     playClickSound(soundEnabled);
     const trimmed = nameInput.trim();
     if (!trimmed) {
-      showTempStatus('Nama tidak boleh kosong.');
+      showStatus('Nama tidak boleh kosong.');
       return;
     }
     onChangeName(trimmed);
     setNameInput(trimmed);
-    showTempStatus('Nama profil berhasil disimpan.');
+    showStatus('Nama profil berhasil disimpan.');
   };
 
   return (
-    <div className="min-h-full bg-gradient-to-b from-blue-600 via-blue-500 to-slate-50 flex flex-col">
+    <div className="min-h-screen bg-gradient-to-b from-blue-600 via-blue-500 to-slate-50 flex flex-col">
       <div className="px-5 pt-6 pb-8 text-white">
         <div className="flex items-center justify-between">
           <button
@@ -136,7 +107,7 @@ export function ProfilScreen({
         </div>
 
         <div className="mt-5 flex items-center gap-4">
-          <div className="relative h-20 w-20 rounded-2xl bg-white p-1 shadow-md flex items-center justify-center shrink-0 overflow-hidden">
+          <div className="relative h-20 w-20 rounded-2xl bg-white p-1.5 shadow-md flex items-center justify-center shrink-0 overflow-hidden">
             {avatarUrl ? (
               <img
                 src={avatarUrl}
@@ -208,7 +179,7 @@ export function ProfilScreen({
             {avatarUrl && (
               <button
                 type="button"
-                onClick={handleResetPhoto}
+                onClick={handleResetAvatar}
                 className="rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-700 transition"
               >
                 Pakai Maskot
@@ -218,19 +189,19 @@ export function ProfilScreen({
         </div>
 
         <form
-          onSubmit={handleSaveName}
+          onSubmit={handleSubmitName}
           className="rounded-2xl bg-white p-4 border border-slate-200/80 space-y-3"
         >
-          <label htmlFor="profile-name-input" className="block text-xs font-extrabold text-slate-800">
+          <label htmlFor="profil-nama-input" className="block text-xs font-extrabold text-slate-800">
             Nama Profil
           </label>
           <input
-            id="profile-name-input"
+            id="profil-nama-input"
             type="text"
             value={nameInput}
             onChange={(e) => setNameInput(e.target.value)}
             maxLength={30}
-            placeholder="Masukkan nama Anda"
+            placeholder="Masukkan nama"
             className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:border-blue-600 focus:outline-none"
           />
           <div className="flex items-center justify-between gap-3">
@@ -247,14 +218,6 @@ export function ProfilScreen({
             </button>
           </div>
         </form>
-
-        <div className="rounded-2xl bg-white p-4 border border-slate-200/80 space-y-1">
-          <h2 className="text-xs font-extrabold text-slate-800">Informasi Kelas &amp; Aplikasi</h2>
-          <p className="text-xs text-slate-600">{classLabel}</p>
-          <p className="text-[11px] text-slate-400">
-            DOLAN PTI · Pendidikan Teknologi Informasi · Universitas Nurul Huda
-          </p>
-        </div>
       </div>
     </div>
   );
