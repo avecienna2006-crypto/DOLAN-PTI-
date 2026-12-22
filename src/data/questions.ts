@@ -35,9 +35,9 @@ export interface LeaderboardEntry {
 
 export const INITIAL_LEADERBOARD: LeaderboardEntry[] = [
   { name: 'RASA (Kamu)', className: 'XI DKV', points: 0, accuracy: '0%', isCurrentUser: true },
-  { name: 'Salwa Avicienna', className: 'XI DKV', points: 920, accuracy: '90%' },
+  { name: 'Salwa Avecienna', className: 'XI DKV', points: 920, accuracy: '90%' },
   { name: 'M. Adi Bintoro', className: 'XI DKV', points: 860, accuracy: '85%' },
-  { name: 'Suci Cahyanti', className: 'XI DKV', points: 790, accuracy: '80%' },
+  { name: 'Atika Senja Restia', className: 'XI DKV', points: 790, accuracy: '80%' },
   { name: 'M. Rois Salim', className: 'XI DKV', points: 740, accuracy: '78%' },
 ];
 

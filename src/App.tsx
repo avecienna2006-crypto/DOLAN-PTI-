@@ -12,6 +12,7 @@ import {
 import { playClickSound, startBgm, stopBgm } from './utils/sound';
 
 type ScreenMode = 'landing' | 'login' | 'dashboard' | 'arena';
+type Tab = 'beranda' | 'latihan' | 'peringkat' | 'profil';
 
 type DataSiswa = {
   nama: string;
@@ -23,12 +24,11 @@ const API_URL = (
 ).replace(/\/$/, '');
 
 export function App() {
- const [screen, setScreen] = useState<ScreenMode>('landing');
-  const [activeTab, setActiveTab] = useState<
-    'beranda' | 'latihan' | 'peringkat' | 'profil'
-  >('beranda');
+  const [screen, setScreen] = useState<ScreenMode>('landing');
+  const [activeTab, setActiveTab] = useState<Tab>('beranda');
 
   const [studentName, setStudentName] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [classLabel, setClassLabel] = useState('');
   const [studentToken, setStudentToken] = useState('');
 
@@ -43,6 +43,7 @@ export function App() {
   const [moduleProgress, setModuleProgress] = useState<Record<string, number>>(
     {}
   );
+  const [bestScores, setBestScores] = useState<Record<string, number>>({});
   const [leaderboard, setLeaderboard] =
     useState<LeaderboardEntry[]>(INITIAL_LEADERBOARD);
 
@@ -63,9 +64,7 @@ export function App() {
       stopBgm();
     }
 
-    return () => {
-      stopBgm();
-    };
+    return () => stopBgm();
   }, [musicEnabled]);
 
   const ensureAudioStarted = () => {
@@ -73,8 +72,8 @@ export function App() {
   };
 
   const handleToggleMusic = () => {
-    setMusicEnabled((prev) => {
-      const next = !prev;
+    setMusicEnabled((previous) => {
+      const next = !previous;
       if (next) startBgm(true);
       else stopBgm();
       return next;
@@ -89,9 +88,7 @@ export function App() {
     try {
       const response = await fetch(`${API_URL}/api/mobile/masuk`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           kodeKelas: kodeKelas.trim(),
           nis: nis.trim(),
@@ -101,9 +98,7 @@ export function App() {
       const result = await response.json();
 
       if (!response.ok || !result.data?.token || !result.data?.siswa) {
-        throw new Error(
-          result.pesan || 'Kode kelas atau NIS tidak cocok.'
-        );
+        throw new Error(result.pesan || 'Kode kelas atau NIS tidak cocok.');
       }
 
       const siswa = result.data.siswa as DataSiswa;
@@ -112,17 +107,14 @@ export function App() {
       setStudentName(siswa.nama);
       setClassLabel(siswa.kelas);
       setStudentToken(token);
-
       localStorage.setItem('dolan_siswa_token', token);
       localStorage.setItem(
         'dolan_siswa',
-        JSON.stringify({
-          nama: siswa.nama,
-          kelas: siswa.kelas,
-        })
+        JSON.stringify({ nama: siswa.nama, kelas: siswa.kelas })
       );
 
       setScreen('dashboard');
+      setActiveTab('beranda');
     } catch (error) {
       setLoginError(
         error instanceof Error
@@ -175,6 +167,16 @@ export function App() {
   ) => {
     setPoints(finalPoints);
 
+    setModuleProgress((previous) => ({
+      ...previous,
+      [moduleId]: Math.max(previous[moduleId] ?? 0, answeredCount),
+    }));
+
+    setBestScores((previous) => ({
+      ...previous,
+      [moduleId]: Math.max(previous[moduleId] ?? 0, finalPoints),
+    }));
+
     if (answeredCount > 0) {
       const sessionAccuracy = Math.round(
         (correctCount / answeredCount) * 100
@@ -188,31 +190,27 @@ export function App() {
       setStreakDays(1);
     }
 
-    setModuleProgress((previous) => ({
-      ...previous,
-      [moduleId]: Math.max(previous[moduleId] ?? 0, answeredCount),
-    }));
-
-    setLeaderboard((previous) => {
-      const updated = previous.map((entry) =>
-        entry.isCurrentUser
-          ? {
-              ...entry,
-              name: `${studentName} (Kamu)`,
-              points: finalPoints,
-              accuracy: `${
-                answeredCount > 0
-                  ? Math.round((correctCount / answeredCount) * 100)
-                  : accuracy
-              }%`,
-            }
-          : entry
-      );
-
-      return [...updated].sort((a, b) => b.points - a.points);
-    });
+    setLeaderboard((previous) =>
+      previous
+        .map((entry) =>
+          entry.isCurrentUser
+            ? {
+                ...entry,
+                name: `${studentName} (Kamu)`,
+                points: finalPoints,
+                accuracy: `${
+                  answeredCount > 0
+                    ? Math.round((correctCount / answeredCount) * 100)
+                    : accuracy
+                }%`,
+              }
+            : entry
+        )
+        .sort((a, b) => b.points - a.points)
+    );
 
     setScreen('dashboard');
+    setActiveTab('latihan');
   };
 
   const rankPosition = Math.max(
@@ -330,36 +328,38 @@ export function App() {
         )}
 
         {screen === 'dashboard' && (
-         <StudentDashboard
-  studentName={studentName}
-  classLabel={classLabel}
-  points={points}
-  accuracy={accuracy}
-  streakDays={streakDays}
-  rankPosition={rankPosition}
-  leaderboard={leaderboard}
-  moduleProgress={moduleProgress}
-  soundEnabled={soundEnabled}
-  musicEnabled={musicEnabled}
-  onToggleSound={() => {
-    setSoundEnabled((previous) => !previous);
-  }}
-  onToggleMusic={handleToggleMusic}
-  onChangeName={setStudentName}
-  onStartLiveArena={handleStartLiveArena}
-  onStartModule={handleStartModule}
- onBackToLanding={() => {
-  playClickSound(soundEnabled);
-  setScreen('landing');
-}}
-activeTab={activeTab}
-onTabChange={setActiveTab}
-avatarUrl=""
-bestScores={{}}
-onChangeAvatar={() => {}}
-onOpenMiniGames={() => {}}
-
-/>
+          <StudentDashboard
+            studentName={studentName}
+            avatarUrl={avatarUrl}
+            classLabel={classLabel}
+            points={points}
+            accuracy={accuracy}
+            streakDays={streakDays}
+            rankPosition={rankPosition}
+            leaderboard={leaderboard}
+            moduleProgress={moduleProgress}
+            bestScores={bestScores}
+            soundEnabled={soundEnabled}
+            musicEnabled={musicEnabled}
+            onToggleSound={() =>
+              setSoundEnabled((previous) => !previous)
+            }
+            onToggleMusic={handleToggleMusic}
+            onChangeName={setStudentName}
+            onChangeAvatar={setAvatarUrl}
+            onStartLiveArena={handleStartLiveArena}
+            onStartModule={handleStartModule}
+            onOpenMiniGames={() => {
+              setActiveTab('latihan');
+              setScreen('dashboard');
+            }}
+            onBackToLanding={() => {
+              playClickSound(soundEnabled);
+              setScreen('landing');
+            }}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+          />
         )}
 
         {screen === 'arena' && (
@@ -386,7 +386,6 @@ onOpenMiniGames={() => {}}
                   <p className="text-xs text-slate-500 mt-1">
                     Atur backsound musik dan efek suara aplikasi DOLAN PTI.
                   </p>
-
                   <div className="mt-4 space-y-2.5">
                     <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3 border border-slate-200">
                       <span className="text-xs font-extrabold text-slate-800">
@@ -404,7 +403,6 @@ onOpenMiniGames={() => {}}
                         {musicEnabled ? 'Aktif' : 'Nonaktif'}
                       </button>
                     </div>
-
                     <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3 border border-slate-200">
                       <span className="text-xs font-extrabold text-slate-800">
                         Efek Suara Tombol
@@ -433,9 +431,9 @@ onOpenMiniGames={() => {}}
                   <p className="text-xs text-slate-600 mt-2 leading-relaxed">
                     <strong>DOLAN PTI</strong> (Digital Olah Logika Ajar
                     Nusantara) untuk{' '}
-                    <strong>SMK Nurul Huda · Kelas XI DKV</strong>,
-                    dikembangkan oleh Pendidikan Teknologi Informasi ·
-                    Universitas Nurul Huda.
+                    <strong>SMK Nurul Huda · Kelas XI DKV</strong>, dikembangkan
+                    oleh Pendidikan Teknologi Informasi · Universitas Nurul
+                    Huda.
                   </p>
                 </>
               )}
